@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运维系统资源管理模块 - 登录</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <h2 class="login-title">运维系统资源管理模块</h2>
+            <form id="login-form" class="login-form">
+                <div class="form-group">
+                    <label for="username" class="form-label">用户名</label>
+                    <input type="text" id="username" name="username" class="form-input" placeholder="请输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label for="password" class="form-label">密码</label>
+                    <input type="password" id="password" name="password" class="form-input" placeholder="请输入密码" required>
+                </div>
+                <div class="form-group">
+                    <button type="submit" class="login-btn">登录</button>
+                </div>
+                <div id="error-message" class="error-message"></div>
+            </form>
+        </div>
+    </div>
+    <script>
+        // 登录页面脚本
+        console.log('Login script loaded');
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM loaded');
+            
+            const loginForm = document.getElementById('login-form');
+            const errorMessage = document.getElementById('error-message');
+            
+            console.log('Login form found:', !!loginForm);
+            console.log('Error message found:', !!errorMessage);
+            
+            if (loginForm && errorMessage) {
+                console.log('Adding form submit listener...');
+                
+                loginForm.addEventListener('submit', async function(e) {
+                    console.log('Form submit event triggered');
+                    e.preventDefault();
+                    
+                    // 清除之前的错误信息
+                    errorMessage.textContent = '';
+                    
+                    // 获取表单数据
+                    const username = document.getElementById('username').value;
+                    const password = document.getElementById('password').value;
+                    
+                    console.log('Login attempt with username:', username);
+                    
+                    try {
+                        console.log('Sending login request...');
+                        const response = await fetch('/api/auth/login', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                username: username,
+                                password: password
+                            })
+                        });
+                        
+                        console.log('Login request response status:', response.status);
+                        
+                        const result = await response.json();
+                        console.log('Login response:', result);
+                        
+                        if (result.status === 'ok') {
+                            console.log('Login successful, redirecting to dashboard...');
+                            localStorage.setItem('access_token', result.data.access_token);
+                            localStorage.setItem('user', JSON.stringify(result.data.user));
+                            window.location.href = '/dashboard';
+                        } else {
+                            console.log('Login failed:', result.message);
+                            errorMessage.textContent = result.message || '登录失败';
+                        }
+                    } catch (error) {
+                        console.error('Login error:', error);
+                        errorMessage.textContent = '登录失败，请检查网络连接';
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

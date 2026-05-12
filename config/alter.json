@@ -1,0 +1,122 @@
+{
+  "alert_rules": [
+    {
+      "id": 1,
+      "name": "CPU使用率过高告警",
+      "resource_type": "server",
+      "metric_name": "cpu_usage",
+      "operator": ">",
+      "threshold": 80,
+      "severity": "warning",
+      "enabled": true,
+      "description": "当服务器CPU使用率超过80%时触发警告",
+      "notification_channels": ["email", "wechat"]
+    },
+    {
+      "id": 2,
+      "name": "CPU使用率严重过高告警",
+      "resource_type": "server",
+      "metric_name": "cpu_usage",
+      "operator": ">",
+      "threshold": 95,
+      "severity": "critical",
+      "enabled": true,
+      "description": "当服务器CPU使用率超过95%时触发严重告警",
+      "notification_channels": ["email", "wechat"]
+    },
+    {
+      "id": 3,
+      "name": "内存使用率过高告警",
+      "resource_type": "server",
+      "metric_name": "memory_usage",
+      "operator": ">",
+      "threshold": 85,
+      "severity": "warning",
+      "enabled": true,
+      "description": "当服务器内存使用率超过85%时触发警告",
+      "notification_channels": ["email"]
+    },
+    {
+      "id": 4,
+      "name": "磁盘使用率过高告警",
+      "resource_type": "server",
+      "metric_name": "disk_usage",
+      "operator": ">",
+      "threshold": 90,
+      "severity": "critical",
+      "enabled": true,
+      "description": "当服务器磁盘使用率超过90%时触发严重告警",
+      "notification_channels": ["email", "wechat"]
+    },
+    {
+      "id": 5,
+      "name": "网络带宽使用率过高告警",
+      "resource_type": "network_device",
+      "metric_name": "bandwidth_usage",
+      "operator": ">",
+      "threshold": 80,
+      "severity": "warning",
+      "enabled": true,
+      "description": "当网络设备带宽使用率超过80%时触发警告",
+      "notification_channels": ["email"]
+    },
+    {
+      "id": 6,
+      "name": "存储容量不足告警",
+      "resource_type": "storage_device",
+      "metric_name": "storage_usage",
+      "operator": ">",
+      "threshold": 90,
+      "severity": "critical",
+      "enabled": true,
+      "description": "当存储设备使用率超过90%时触发严重告警",
+      "notification_channels": ["email", "wechat"]
+    },
+    {
+      "id": 7,
+      "name": "服务器离线告警",
+      "resource_type": "server",
+      "metric_name": "status",
+      "operator": "==",
+      "threshold": 0,
+      "severity": "critical",
+      "enabled": true,
+      "description": "当服务器离线时触发严重告警",
+      "notification_channels": ["email", "wechat"],
+      "duration": 300
+    },
+    {
+      "id": 8,
+      "name": "网络设备端口异常告警",
+      "resource_type": "network_device",
+      "metric_name": "port_status",
+      "operator": "==",
+      "threshold": 0,
+      "severity": "warning",
+      "enabled": true,
+      "description": "当网络设备端口状态异常时触发警告",
+      "notification_channels": ["email"]
+    }
+  ],
+  "notification_config": {
+    "email": {
+      "smtp_server": "smtp.example.com",
+      "smtp_port": 587,
+      "smtp_user": "alert@example.com",
+      "smtp_password": "password",
+      "smtp_tls": true,
+      "default_recipients": ["admin@example.com"]
+    },
+    "wechat": {
+      "corp_id": "your-corp-id",
+      "agent_id": "your-agent-id",
+      "secret": "your-secret",
+      "default_tousers": ["@all"]
+    }
+  },
+  "global_settings": {
+    "evaluation_interval": 60,
+    "resolve_timeout": 3600,
+    "max_alerts_per_minute": 10
+  }
+}

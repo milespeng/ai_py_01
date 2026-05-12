@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运维系统资源管理模块 - 域名管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/sidebar.css">
+    
+    <style>
+        /* 域名状态样式 */
+        .status-active {
+            color: green;
+            font-weight: bold;
+        }
+        
+        .status-inactive {
+            color: red;
+            font-weight: bold;
+        }
+        
+        /* 详情模态框样式 */
+        .detail-group {
+            margin-bottom: 15px;
+            display: flex;
+        }
+        
+        .detail-label {
+            width: 120px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .detail-value {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3 class="sidebar-title">运维系统</h3>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/dashboard">仪表盘</a></li>
+                <li class="has-submenu active">
+                    <a href="/resources">资源管理</a>
+                    <ul class="submenu">
+                        <li><a href="/servers">服务器管理</a></li>
+                        <li><a href="/databases">数据库管理</a></li>
+                        <li><a href="/middleware">中间件管理</a></li>
+                        <li><a href="/domains" class="active">域名管理</a></li>
+                        <li><a href="/storage">存储管理</a></li>
+                    </ul>
+                </li>
+                <li class="has-submenu">
+                    <a href="/alerts">报警管理</a>
+                    <ul class="submenu">
+                        <li><a href="/alerts">告警列表</a></li>
+                        <li><a href="/alert-rules">告警规则</a></li>
+                    </ul>
+                </li>
+                <li><a href="/users">用户管理</a></li>
+                <li><a href="/audit-logs">审计日志</a></li>
+                <li><a href="/services">服务管理</a></li>
+            </ul>
+        </aside>
+        
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航 -->
+            <header class="content-header">
+                <h1 class="page-title">域名管理</h1>
+                <div class="user-info">
+                    <span id="username">加载中...</span>
+                    <button id="logout-btn" class="btn btn-danger">退出登录</button>
+                </div>
+            </header>
+            
+            <!-- 操作栏 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">域名列表</h3>
+                    <button id="add-domain-btn" class="btn btn-primary">新增域名</button>
+                </div>
+                <div class="card-body">
+                    <!-- 搜索和筛选 -->
+                    <div class="search-filter">
+                        <div class="search-bar">
+                            <input type="text" id="search-input" placeholder="搜索域名..." class="form-input" style="width: 300px;">
+                            <button id="search-btn" class="btn btn-primary">搜索</button>
+                        </div>
+                        <div class="filters">
+                            <select id="status-filter" class="form-select" style="width: 200px;">
+                                <option value="">所有状态</option>
+                                <option value="active">活跃</option>
+                                <option value="inactive">非活跃</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- 域名列表 -->
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>实例ID</th>
+                                    <th>域名</th>
+                                    <th>状态</th>
+                                    <th>创建人</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="domains-table-body">
+                                <tr>
+                                    <td colspan="6" style="text-align: center;">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <div class="pagination" style="margin-top: 20px; text-align: center;">
+                        <button id="prev-page" class="btn">上一页</button>
+                        <span id="page-info">第 1 页，共 1 页</span>
+                        <button id="next-page" class="btn">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 新增域名模态框 -->
+    <div id="add-domain-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">新增域名</h3>
+                <button class="modal-close" id="close-add-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="add-domain-form">
+                    <div class="form-group">
+                        <label for="domain-name" class="form-label">域名</label>
+                        <input type="text" id="domain-name" name="name" class="form-input" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="domain-status" class="form-label">状态</label>
+                        <select id="domain-status" name="status" class="form-select">
+                            <option value="active">活跃</option>
+                            <option value="inactive">非活跃</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <div id="add-form-error" class="error-message"></div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="cancel-add-domain" class="btn btn-secondary">取消</button>
+                <button type="submit" form="add-domain-form" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 域名详情模态框 -->
+    <div id="detail-domain-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">域名详情</h3>
+                <button class="modal-close" id="close-detail-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-group">
+                    <div class="detail-label">实例ID</div>
+                    <div class="detail-value" id="detail-instance-id"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">域名</div>
+                    <div class="detail-value" id="detail-name"></div>
+                </div>
+
+                <div class="detail-group">
+                    <div class="detail-label">状态</div>
+                    <div class="detail-value" id="detail-status"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">创建人</div>
+                    <div class="detail-value" id="detail-creator"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">创建时间</div>
+                    <div class="detail-value" id="detail-created_at"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">更新时间</div>
+                    <div class="detail-value" id="detail-updated_at"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="close-detail-domain" class="btn btn-primary">关闭</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 引入JavaScript文件 -->
+    <script type="module">
+        import { getCurrentUser, logout, fetchWithAuth } from '/static/js/login_new.js';
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 检查是否已登录
+            const user = getCurrentUser();
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            // 设置用户名
+            const usernameElement = document.getElementById('username');
+            if (usernameElement) {
+                usernameElement.textContent = user.name;
+            }
+            
+            // 退出登录
+            const logoutBtnElement = document.getElementById('logout-btn');
+            if (logoutBtnElement) {
+                logoutBtnElement.addEventListener('click', logout);
+            }
+            
+            // 绑定其他事件
+            const addDomainBtnElement = document.getElementById('add-domain-btn');
+            if (addDomainBtnElement) {
+                addDomainBtnElement.addEventListener('click', openAddDomainModal);
+            }
+            
+            const closeAddModalElement = document.getElementById('close-add-modal');
+            if (closeAddModalElement) {
+                closeAddModalElement.addEventListener('click', closeAddDomainModal);
+            }
+            
+            const cancelAddDomainElement = document.getElementById('cancel-add-domain');
+            if (cancelAddDomainElement) {
+                cancelAddDomainElement.addEventListener('click', closeAddDomainModal);
+            }
+            
+            const addDomainFormElement = document.getElementById('add-domain-form');
+            if (addDomainFormElement) {
+                addDomainFormElement.addEventListener('submit', submitAddDomainForm);
+            }
+            
+            const searchBtnElement = document.getElementById('search-btn');
+            if (searchBtnElement) {
+                searchBtnElement.addEventListener('click', searchDomains);
+            }
+            
+            const searchInputElement = document.getElementById('search-input');
+            if (searchInputElement) {
+                searchInputElement.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchDomains();
+                    }
+                });
+            }
+            
+            const statusFilterElement = document.getElementById('status-filter');
+            if (statusFilterElement) {
+                statusFilterElement.addEventListener('change', filterDomains);
+            }
+            
+            const prevPageElement = document.getElementById('prev-page');
+            if (prevPageElement) {
+                prevPageElement.addEventListener('click', prevPage);
+            }
+            
+            const nextPageElement = document.getElementById('next-page');
+            if (nextPageElement) {
+                nextPageElement.addEventListener('click', nextPage);
+            }
+            
+            const closeDetailModalElement = document.getElementById('close-detail-modal');
+            if (closeDetailModalElement) {
+                closeDetailModalElement.addEventListener('click', closeDetailDomainModal);
+            }
+            
+            const closeDetailDomainElement = document.getElementById('close-detail-domain');
+            if (closeDetailDomainElement) {
+                closeDetailDomainElement.addEventListener('click', closeDetailDomainModal);
+            }
+            
+            // 初始化数据
+            loadDomains();
+        });
+        
+        // 当前页码和每页数量
+        let currentPage = 1;
+        const pageSize = 10;
+        
+        // 打开新增域名模态框
+        function openAddDomainModal() {
+            const addDomainFormElement = document.getElementById('add-domain-form');
+            if (addDomainFormElement) {
+                addDomainFormElement.reset();
+            }
+            
+            const addFormErrorElement = document.getElementById('add-form-error');
+            if (addFormErrorElement) {
+                addFormErrorElement.textContent = '';
+            }
+            
+            const addDomainModalElement = document.getElementById('add-domain-modal');
+            if (addDomainModalElement) {
+                addDomainModalElement.style.display = 'block';
+            }
+        }
+        
+        // 关闭新增域名模态框
+        function closeAddDomainModal() {
+            const addDomainModalElement = document.getElementById('add-domain-modal');
+            if (addDomainModalElement) {
+                addDomainModalElement.style.display = 'none';
+            }
+        }
+        
+        // 新增域名表单提交
+        async function submitAddDomainForm(e) {
+            e.preventDefault();
+            
+            try {
+                // 获取表单数据
+                const form = document.getElementById('add-domain-form');
+                if (!form) {
+                    console.error('表单元素不存在');
+                    return;
+                }
+                
+                const formData = new FormData(form);
+                
+                // 转换为JSON
+                const data = {
+                    name: formData.get('name'),
+                    status: formData.get('status')
+                };
+                
+                // 发送请求
+                const response = await fetchWithAuth('/api/domains', {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 关闭模态框
+                    closeAddDomainModal();
+                    
+                    // 重新加载域名列表
+                    await loadDomains();
+                } else {
+                    // 显示错误信息
+                    const addFormErrorElement = document.getElementById('add-form-error');
+                    if (addFormErrorElement) {
+                        addFormErrorElement.textContent = result.message || '添加域名失败';
+                    }
+                }
+            } catch (error) {
+                console.error('添加域名失败:', error);
+                const addFormErrorElement = document.getElementById('add-form-error');
+                if (addFormErrorElement) {
+                    addFormErrorElement.textContent = '添加域名失败，请重试';
+                }
+            }
+        }
+        
+        // 加载域名列表
+        async function loadDomains() {
+            try {
+                // 获取查询参数
+                let search = '';
+                let status = '';
+                
+                const searchInputElement = document.getElementById('search-input');
+                if (searchInputElement) {
+                    search = searchInputElement.value;
+                }
+                
+                const statusFilterElement = document.getElementById('status-filter');
+                if (statusFilterElement) {
+                    status = statusFilterElement.value;
+                }
+                
+                // 构建URL
+                let url = `/api/domains?page=${currentPage}&page_size=${pageSize}`;
+                if (search) url += `&search=${encodeURIComponent(search)}`;
+                if (status) url += `&status=${status}`;
+                
+                // 发送请求
+                const response = await fetchWithAuth(url);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 渲染域名列表
+                    renderDomainsList(result.data, result.total, result.page, pageSize);
+                } else {
+                    // 显示错误信息
+                    const domainsTableBodyElement = document.getElementById('domains-table-body');
+                    if (domainsTableBodyElement) {
+                        domainsTableBodyElement.innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">加载失败，请重试</td></tr>';
+                    }
+                }
+            } catch (error) {
+                console.error('加载域名列表失败:', error);
+                const domainsTableBodyElement = document.getElementById('domains-table-body');
+                if (domainsTableBodyElement) {
+                    domainsTableBodyElement.innerHTML = '<tr><td colspan="6" style="text-align: center; color: red;">加载失败，请重试</td></tr>';
+                }
+            }
+        }
+        
+        // 渲染域名列表
+        function renderDomainsList(domains, total, page, pageSize) {
+            const tbody = document.getElementById('domains-table-body');
+            if (!tbody) {
+                console.error('表格体元素不存在');
+                return;
+            }
+            
+            if (domains.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">暂无域名数据</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            domains.forEach(domain => {
+                html += `
+                    <tr>
+                        <td>${domain.instance_id}</td>
+                        <td>${domain.name}</td>
+                        <td class="status-${domain.status}">${getStatusText(domain.status)}</td>
+                        <td>${domain.creator || '-'}</td>
+                        <td>${domain.created_at}</td>
+                        <td>
+                            <button class="btn btn-primary" onclick="viewDomain('${domain.instance_id}')">查看</button>
+                            <button class="btn btn-danger" onclick="deleteDomain('${domain.instance_id}', '${domain.name}')">删除</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+            
+            // 更新分页信息
+            const totalPages = Math.ceil(total / pageSize);
+            
+            const pageInfoElement = document.getElementById('page-info');
+            if (pageInfoElement) {
+                pageInfoElement.textContent = `第 ${page} 页，共 ${totalPages} 页`;
+            }
+            
+            const prevPageElement = document.getElementById('prev-page');
+            if (prevPageElement) {
+                prevPageElement.disabled = page === 1;
+            }
+            
+            const nextPageElement = document.getElementById('next-page');
+            if (nextPageElement) {
+                nextPageElement.disabled = page >= totalPages;
+            }
+        }
+        
+        // 获取状态文本
+        function getStatusText(status) {
+            const statusMap = {
+                'active': '活跃',
+                'inactive': '非活跃'
+            };
+            return statusMap[status] || status;
+        }
+        
+        // 搜索域名
+        function searchDomains() {
+            currentPage = 1;
+            loadDomains();
+        }
+        
+        // 筛选域名
+        function filterDomains() {
+            currentPage = 1;
+            loadDomains();
+        }
+        
+        // 上一页
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                loadDomains();
+            }
+        }
+        
+        // 下一页
+        function nextPage() {
+            currentPage++;
+            loadDomains();
+        }
+        
+        // 查看域名详情
+        async function viewDomain(domainId) {
+            try {
+                const response = await fetchWithAuth(`/api/domains/${domainId}`);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    const domain = result.data;
+                    
+                    // 填充详情数据
+                    const detailInstanceIdElement = document.getElementById('detail-instance-id');
+                    if (detailInstanceIdElement) {
+                        detailInstanceIdElement.textContent = domain.instance_id;
+                    }
+                    
+                    const detailNameElement = document.getElementById('detail-name');
+                    if (detailNameElement) {
+                        detailNameElement.textContent = domain.name;
+                    }
+                    
+                    const detailStatusElement = document.getElementById('detail-status');
+                    if (detailStatusElement) {
+                        detailStatusElement.textContent = getStatusText(domain.status);
+                    }
+                    
+                    const detailCreatorElement = document.getElementById('detail-creator');
+                    if (detailCreatorElement) {
+                        detailCreatorElement.textContent = domain.creator || '-';
+                    }
+                    
+                    const detailCreatedAtElement = document.getElementById('detail-created_at');
+                    if (detailCreatedAtElement) {
+                        detailCreatedAtElement.textContent = domain.created_at;
+                    }
+                    
+                    const detailUpdatedAtElement = document.getElementById('detail-updated_at');
+                    if (detailUpdatedAtElement) {
+                        detailUpdatedAtElement.textContent = domain.updated_at;
+                    }
+                    
+                    // 显示模态框
+                    const detailDomainModalElement = document.getElementById('detail-domain-modal');
+                    if (detailDomainModalElement) {
+                        detailDomainModalElement.style.display = 'block';
+                    }
+                } else {
+                    alert(result.message || '获取域名详情失败');
+                }
+            } catch (error) {
+                console.error('获取域名详情失败:', error);
+                alert('获取域名详情失败，请重试');
+            }
+        }
+        
+        // 关闭详情模态框
+        function closeDetailDomainModal() {
+            const detailDomainModalElement = document.getElementById('detail-domain-modal');
+            if (detailDomainModalElement) {
+                detailDomainModalElement.style.display = 'none';
+            }
+        }
+        
+        // 删除域名
+        async function deleteDomain(domainId, domainName) {
+            if (confirm(`确定要删除域名 "${domainName}" 吗？`)) {
+                try {
+                    const response = await fetchWithAuth(`/api/domains/${domainId}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'ok') {
+                        // 成功后刷新列表
+                        await loadDomains();
+                    } else {
+                        // 显示错误信息
+                        alert(result.message || '删除域名失败');
+                    }
+                } catch (error) {
+                    console.error('删除域名失败:', error);
+                    alert('删除域名失败，请重试');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

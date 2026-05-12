@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运维系统资源管理模块 - 中间件管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/sidebar.css">
+    
+    <style>
+        /* 中间件状态样式 */
+        .status-active {
+            color: green;
+            font-weight: bold;
+        }
+        
+        .status-inactive {
+            color: red;
+            font-weight: bold;
+        }
+        
+        .status-maintenance {
+            color: orange;
+            font-weight: bold;
+        }
+        
+        /* 详情模态框样式 */
+        .detail-group {
+            margin-bottom: 15px;
+            display: flex;
+        }
+        
+        .detail-label {
+            width: 120px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .detail-value {
+            flex: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3 class="sidebar-title">运维系统</h3>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/dashboard">仪表盘</a></li>
+                <li class="has-submenu active">
+                    <a href="/resources">资源管理</a>
+                    <ul class="submenu">
+                        <li><a href="/servers">服务器管理</a></li>
+                        <li><a href="/databases">数据库管理</a></li>
+                        <li><a href="/middleware" class="active">中间件管理</a></li>
+                        <li><a href="/domains">域名管理</a></li>
+                        <li><a href="/storage">存储管理</a></li>
+                    </ul>
+                </li>
+                <li class="has-submenu">
+                    <a href="/alerts">报警管理</a>
+                    <ul class="submenu">
+                        <li><a href="/alerts">告警列表</a></li>
+                        <li><a href="/alert-rules">告警规则</a></li>
+                    </ul>
+                </li>
+                <li><a href="/users">用户管理</a></li>
+                <li><a href="/audit-logs">审计日志</a></li>
+                <li><a href="/services">服务管理</a></li>
+            </ul>
+        </aside>
+        
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航 -->
+            <header class="content-header">
+                <h1 class="page-title">中间件管理</h1>
+                <div class="user-info">
+                    <span id="username">加载中...</span>
+                    <button id="logout-btn" class="btn btn-danger">退出登录</button>
+                </div>
+            </header>
+            
+            <!-- 操作栏 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">中间件列表</h3>
+                    <button id="add-middleware-btn" class="btn btn-primary">新增中间件</button>
+                </div>
+                <div class="card-body">
+                    <!-- 搜索和筛选 -->
+                    <div class="search-filter">
+                        <div class="search-bar">
+                            <input type="text" id="search-input" placeholder="搜索中间件..." class="form-input" style="width: 300px;">
+                            <button id="search-btn" class="btn btn-primary">搜索</button>
+                        </div>
+                        <div class="filters">
+                            <select id="type-filter" class="form-select" style="width: 200px; margin-right: 10px;">
+                                <option value="">所有类型</option>
+                                <option value="tomcat">Tomcat</option>
+                                <option value="nginx">Nginx</option>
+                                <option value="apache">Apache</option>
+                                <option value="redis">Redis</option>
+                            </select>
+                            <select id="status-filter" class="form-select" style="width: 200px;">
+                                <option value="">所有状态</option>
+                                <option value="active">活跃</option>
+                                <option value="inactive">非活跃</option>
+                                <option value="maintenance">维护中</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- 中间件列表 -->
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>实例ID</th>
+                                    <th>中间件名称</th>
+                                    <th>类型</th>
+                                    <th>主机地址</th>
+                                    <th>端口</th>
+                                    <th>状态</th>
+                                    <th>创建人</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="middleware-table-body">
+                                <tr>
+                                    <td colspan="9" style="text-align: center;">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <div class="pagination" style="margin-top: 20px; text-align: center;">
+                        <button id="prev-page" class="btn">上一页</button>
+                        <span id="page-info">第 1 页，共 1 页</span>
+                        <button id="next-page" class="btn">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 新增中间件模态框 -->
+    <div id="add-middleware-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">新增中间件</h3>
+                <button class="modal-close" id="close-add-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="add-middleware-form">
+                    <div class="form-group">
+                        <label for="middleware-name" class="form-label">中间件名称</label>
+                        <input type="text" id="middleware-name" name="name" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="middleware-type" class="form-label">中间件类型</label>
+                        <select id="middleware-type" name="type" class="form-select" required>
+                            <option value="tomcat">Tomcat</option>
+                            <option value="nginx">Nginx</option>
+                            <option value="apache">Apache</option>
+                            <option value="redis">Redis</option>
+                            <option value="elasticsearch">Elasticsearch</option>
+                            <option value="kafka">Kafka</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="middleware-ip" class="form-label">IP地址</label>
+                        <input type="text" id="middleware-ip" name="host" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="middleware-port" class="form-label">端口</label>
+                        <input type="number" id="middleware-port" name="port" class="form-input" required min="1" max="65535">
+                    </div>
+                    <div class="form-group">
+                        <label for="middleware-status" class="form-label">状态</label>
+                        <select id="middleware-status" name="status" class="form-select">
+                            <option value="active">活跃</option>
+                            <option value="inactive">非活跃</option>
+                            <option value="maintenance">维护中</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <div id="add-form-error" class="error-message"></div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="cancel-add-middleware" class="btn btn-secondary">取消</button>
+                <button type="submit" form="add-middleware-form" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 中间件详情模态框 -->
+    <div id="detail-middleware-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">中间件详情</h3>
+                <button class="modal-close" id="close-detail-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="detail-group">
+                    <div class="detail-label">实例ID</div>
+                    <div class="detail-value" id="detail-instance-id"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">中间件名称</div>
+                    <div class="detail-value" id="detail-name"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">中间件类型</div>
+                    <div class="detail-value" id="detail-type"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">主机地址</div>
+                    <div class="detail-value" id="detail-host"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">端口</div>
+                    <div class="detail-value" id="detail-port"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">状态</div>
+                    <div class="detail-value" id="detail-status"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">创建人</div>
+                    <div class="detail-value" id="detail-creator"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">创建时间</div>
+                    <div class="detail-value" id="detail-created_at"></div>
+                </div>
+                <div class="detail-group">
+                    <div class="detail-label">更新时间</div>
+                    <div class="detail-value" id="detail-updated_at"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="close-detail-middleware" class="btn btn-primary">关闭</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 引入JavaScript文件 -->
+    <script type="module">
+        import { getCurrentUser, logout, fetchWithAuth } from '/static/js/login_new.js';
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', function() {
+            // 检查是否已登录
+            const user = getCurrentUser();
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            // 设置用户名
+            document.getElementById('username').textContent = user.name;
+            
+            // 退出登录
+            document.getElementById('logout-btn').addEventListener('click', logout);
+            
+            // 绑定其他事件
+            const addMiddlewareBtnElement = document.getElementById('add-middleware-btn');
+            if (addMiddlewareBtnElement) {
+                addMiddlewareBtnElement.addEventListener('click', openAddMiddlewareModal);
+            }
+            
+            const closeAddModalElement = document.getElementById('close-add-modal');
+            if (closeAddModalElement) {
+                closeAddModalElement.addEventListener('click', closeAddMiddlewareModal);
+            }
+            
+            const cancelAddMiddlewareElement = document.getElementById('cancel-add-middleware');
+            if (cancelAddMiddlewareElement) {
+                cancelAddMiddlewareElement.addEventListener('click', closeAddMiddlewareModal);
+            }
+            
+            const addMiddlewareFormElement = document.getElementById('add-middleware-form');
+            if (addMiddlewareFormElement) {
+                addMiddlewareFormElement.addEventListener('submit', submitAddMiddlewareForm);
+            }
+            
+            const searchBtnElement = document.getElementById('search-btn');
+            if (searchBtnElement) {
+                searchBtnElement.addEventListener('click', searchMiddleware);
+            }
+            
+            const searchInputElement = document.getElementById('search-input');
+            if (searchInputElement) {
+                searchInputElement.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchMiddleware();
+                    }
+                });
+            }
+            
+            const typeFilterElement = document.getElementById('type-filter');
+            if (typeFilterElement) {
+                typeFilterElement.addEventListener('change', filterMiddleware);
+            }
+            
+            const statusFilterElement = document.getElementById('status-filter');
+            if (statusFilterElement) {
+                statusFilterElement.addEventListener('change', filterMiddleware);
+            }
+            
+            const prevPageElement = document.getElementById('prev-page');
+            if (prevPageElement) {
+                prevPageElement.addEventListener('click', prevPage);
+            }
+            
+            const nextPageElement = document.getElementById('next-page');
+            if (nextPageElement) {
+                nextPageElement.addEventListener('click', nextPage);
+            }
+            
+            const closeDetailModalElement = document.getElementById('close-detail-modal');
+            if (closeDetailModalElement) {
+                closeDetailModalElement.addEventListener('click', closeDetailMiddlewareModal);
+            }
+            
+            const closeDetailMiddlewareElement = document.getElementById('close-detail-middleware');
+            if (closeDetailMiddlewareElement) {
+                closeDetailMiddlewareElement.addEventListener('click', closeDetailMiddlewareModal);
+            }
+            
+            // 初始化数据
+            loadMiddleware();
+        });
+        
+        // 当前页码和每页数量
+        let currentPage = 1;
+        const pageSize = 10;
+        
+        // 打开新增中间件模态框
+        function openAddMiddlewareModal() {
+            const addMiddlewareFormElement = document.getElementById('add-middleware-form');
+            if (addMiddlewareFormElement) {
+                addMiddlewareFormElement.reset();
+            }
+            
+            const addFormErrorElement = document.getElementById('add-form-error');
+            if (addFormErrorElement) {
+                addFormErrorElement.textContent = '';
+            }
+            
+            const addMiddlewareModalElement = document.getElementById('add-middleware-modal');
+            if (addMiddlewareModalElement) {
+                addMiddlewareModalElement.style.display = 'block';
+            }
+        }
+        
+        // 关闭新增中间件模态框
+        function closeAddMiddlewareModal() {
+            const addMiddlewareModalElement = document.getElementById('add-middleware-modal');
+            if (addMiddlewareModalElement) {
+                addMiddlewareModalElement.style.display = 'none';
+            }
+        }
+        
+        // 新增中间件表单提交
+        async function submitAddMiddlewareForm(e) {
+            e.preventDefault();
+            
+            try {
+                // 获取表单数据
+                const form = document.getElementById('add-middleware-form');
+                if (!form) {
+                    console.error('表单元素不存在');
+                    return;
+                }
+                
+                const formData = new FormData(form);
+                
+                // 转换为JSON
+                const data = {
+                    name: formData.get('name'),
+                    type: formData.get('type'),
+                    host: formData.get('host'),
+                    port: parseInt(formData.get('port')),
+                    status: formData.get('status')
+                };
+                
+                // 发送请求
+                const response = await fetchWithAuth('/api/middleware', {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 关闭模态框
+                    closeAddMiddlewareModal();
+                    
+                    // 重新加载中间件列表
+                    await loadMiddleware();
+                } else {
+                    // 显示错误信息
+                    const addFormErrorElement = document.getElementById('add-form-error');
+                    if (addFormErrorElement) {
+                        addFormErrorElement.textContent = result.message || '添加中间件失败';
+                    }
+                }
+            } catch (error) {
+                console.error('添加中间件失败:', error);
+                const addFormErrorElement = document.getElementById('add-form-error');
+                if (addFormErrorElement) {
+                    addFormErrorElement.textContent = '添加中间件失败，请重试';
+                }
+            }
+        }
+        
+        // 加载中间件列表
+        async function loadMiddleware() {
+            try {
+                // 获取查询参数
+                let search = '';
+                let type = '';
+                let status = '';
+                
+                const searchInputElement = document.getElementById('search-input');
+                if (searchInputElement) {
+                    search = searchInputElement.value;
+                }
+                
+                const typeFilterElement = document.getElementById('type-filter');
+                if (typeFilterElement) {
+                    type = typeFilterElement.value;
+                }
+                
+                const statusFilterElement = document.getElementById('status-filter');
+                if (statusFilterElement) {
+                    status = statusFilterElement.value;
+                }
+                
+                // 构建URL
+                let url = `/api/middleware?page=${currentPage}&page_size=${pageSize}`;
+                if (search) url += `&search=${encodeURIComponent(search)}`;
+                if (type) url += `&type=${type}`;
+                if (status) url += `&status=${status}`;
+                
+                // 发送请求
+                const response = await fetchWithAuth(url);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 渲染中间件列表
+                    renderMiddlewareList(result.data, result.total, result.page, pageSize);
+                } else {
+                    // 显示错误信息
+                    const middlewareTableBodyElement = document.getElementById('middleware-table-body');
+                    if (middlewareTableBodyElement) {
+                        middlewareTableBodyElement.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red;">加载失败，请重试</td></tr>';
+                    }
+                }
+            } catch (error) {
+                console.error('加载中间件列表失败:', error);
+                const middlewareTableBodyElement = document.getElementById('middleware-table-body');
+                if (middlewareTableBodyElement) {
+                    middlewareTableBodyElement.innerHTML = '<tr><td colspan="9" style="text-align: center; color: red;">加载失败，请重试</td></tr>';
+                }
+            }
+        }
+        
+        // 渲染中间件列表
+        function renderMiddlewareList(middlewareList, total, page, pageSize) {
+            const tbody = document.getElementById('middleware-table-body');
+            if (!tbody) {
+                console.error('表格体元素不存在');
+                return;
+            }
+            
+            if (middlewareList.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center;">暂无中间件数据</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            middlewareList.forEach(middleware => {
+                html += `
+                    <tr>
+                        <td>${middleware.instance_id}</td>
+                        <td>${middleware.name}</td>
+                        <td>${middleware.type}</td>
+                        <td>${middleware.host}</td>
+                        <td>${middleware.port}</td>
+                        <td class="status-${middleware.status}">${getStatusText(middleware.status)}</td>
+                        <td>${middleware.creator || '-'}</td>
+                        <td>${middleware.created_at}</td>
+                        <td>
+                            <button class="btn btn-primary" onclick="viewMiddleware('${middleware.instance_id}')">查看</button>
+                            <button class="btn btn-danger" onclick="deleteMiddleware('${middleware.instance_id}', '${middleware.name}')">删除</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            
+            tbody.innerHTML = html;
+            
+            // 更新分页信息
+            const totalPages = Math.ceil(total / pageSize);
+            
+            const pageInfoElement = document.getElementById('page-info');
+            if (pageInfoElement) {
+                pageInfoElement.textContent = `第 ${page} 页，共 ${totalPages} 页`;
+            }
+            
+            const prevPageElement = document.getElementById('prev-page');
+            if (prevPageElement) {
+                prevPageElement.disabled = page === 1;
+            }
+            
+            const nextPageElement = document.getElementById('next-page');
+            if (nextPageElement) {
+                nextPageElement.disabled = page >= totalPages;
+            }
+        }
+        
+        // 获取状态文本
+        function getStatusText(status) {
+            const statusMap = {
+                'active': '活跃',
+                'inactive': '非活跃',
+                'maintenance': '维护中'
+            };
+            return statusMap[status] || status;
+        }
+        
+        // 搜索中间件
+        function searchMiddleware() {
+            currentPage = 1;
+            loadMiddleware();
+        }
+        
+        // 筛选中间件
+        function filterMiddleware() {
+            currentPage = 1;
+            loadMiddleware();
+        }
+        
+        // 上一页
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                loadMiddleware();
+            }
+        }
+        
+        // 下一页
+        function nextPage() {
+            currentPage++;
+            loadMiddleware();
+        }
+        
+        // 查看中间件详情
+        async function viewMiddleware(middlewareId) {
+            try {
+                const response = await fetchWithAuth(`/api/middleware/${middlewareId}`);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    const middleware = result.data;
+                    
+                    // 填充详情数据
+                    const detailInstanceIdElement = document.getElementById('detail-instance-id');
+                    if (detailInstanceIdElement) {
+                        detailInstanceIdElement.textContent = middleware.instance_id;
+                    }
+                    
+                    const detailNameElement = document.getElementById('detail-name');
+                    if (detailNameElement) {
+                        detailNameElement.textContent = middleware.name;
+                    }
+                    
+                    const detailTypeElement = document.getElementById('detail-type');
+                    if (detailTypeElement) {
+                        detailTypeElement.textContent = middleware.type;
+                    }
+                    
+                    const detailHostElement = document.getElementById('detail-host');
+                    if (detailHostElement) {
+                        detailHostElement.textContent = middleware.host;
+                    }
+                    
+                    const detailPortElement = document.getElementById('detail-port');
+                    if (detailPortElement) {
+                        detailPortElement.textContent = middleware.port;
+                    }
+                    
+                    const detailStatusElement = document.getElementById('detail-status');
+                    if (detailStatusElement) {
+                        detailStatusElement.textContent = getStatusText(middleware.status);
+                    }
+                    
+                    const detailCreatedAtElement = document.getElementById('detail-created_at');
+                    if (detailCreatedAtElement) {
+                        detailCreatedAtElement.textContent = middleware.created_at;
+                    }
+                    
+                    const detailUpdatedAtElement = document.getElementById('detail-updated_at');
+                    if (detailUpdatedAtElement) {
+                        detailUpdatedAtElement.textContent = middleware.updated_at;
+                    }
+                    
+                    const detailCreatorElement = document.getElementById('detail-creator');
+                    if (detailCreatorElement) {
+                        detailCreatorElement.textContent = middleware.creator || '-';
+                    }
+                    
+                    // 显示模态框
+                    const detailMiddlewareModalElement = document.getElementById('detail-middleware-modal');
+                    if (detailMiddlewareModalElement) {
+                        detailMiddlewareModalElement.style.display = 'block';
+                    }
+                } else {
+                    alert(result.message || '获取中间件详情失败');
+                }
+            } catch (error) {
+                console.error('获取中间件详情失败:', error);
+                alert('获取中间件详情失败，请重试');
+            }
+        }
+        
+        // 关闭详情模态框
+        function closeDetailMiddlewareModal() {
+            const detailMiddlewareModalElement = document.getElementById('detail-middleware-modal');
+            if (detailMiddlewareModalElement) {
+                detailMiddlewareModalElement.style.display = 'none';
+            }
+        }
+        
+        // 删除中间件
+        async function deleteMiddleware(middlewareId, middlewareName) {
+            if (confirm(`确定要删除中间件 "${middlewareName}" 吗？`)) {
+                try {
+                    const response = await fetchWithAuth(`/api/middleware/${middlewareId}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.status === 'ok') {
+                        // 成功后刷新列表
+                        await loadMiddleware();
+                    } else {
+                        // 显示错误信息
+                        alert(result.message || '删除中间件失败');
+                    }
+                } catch (error) {
+                    console.error('删除中间件失败:', error);
+                    alert('删除中间件失败，请重试');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

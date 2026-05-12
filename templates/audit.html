@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>审计日志管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/sidebar.css">
+    <script type="module" src="/static/js/audit.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3 class="sidebar-title">运维系统</h3>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/dashboard">仪表盘</a></li>
+                <li class="has-submenu">
+                    <a href="/resources">资源管理</a>
+                    <ul class="submenu">
+                        <li><a href="/servers">服务器管理</a></li>
+                        <li><a href="/databases">数据库管理</a></li>
+                        <li><a href="/middleware">中间件管理</a></li>
+                        <li><a href="/domains">域名管理</a></li>
+                        <li><a href="/storage">存储管理</a></li>
+                    </ul>
+                </li>
+                <li class="has-submenu">
+                    <a href="/alerts">报警管理</a>
+                    <ul class="submenu">
+                        <li><a href="/alerts">告警列表</a></li>
+                        <li><a href="/alert-rules">告警规则</a></li>
+                    </ul>
+                </li>
+                <li><a href="/users">用户管理</a></li>
+                <li><a href="/audit-logs" class="active">审计日志</a></li>
+                <li><a href="/services">服务管理</a></li>
+            </ul>
+        </aside>
+        
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航 -->
+            <header class="content-header">
+                <h1 class="page-title">审计日志管理</h1>
+                <div class="user-info">
+                    <span id="username">加载中...</span>
+                    <button id="logout-btn" class="btn btn-danger">退出登录</button>
+                </div>
+            </header>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">审计日志</h3>
+                    <div class="header-actions">
+                        <button id="export-btn" class="btn btn-primary">导出日志</button>
+                        <button id="stats-btn" class="btn btn-secondary">统计分析</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- 搜索区域 -->
+                    <div class="search-section">
+                        <h4>高级搜索</h4>
+                        <form id="search-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="user">操作人</label>
+                                    <input type="text" id="user" name="user" placeholder="请输入用户名">
+                                </div>
+                                <div class="form-group">
+                                    <label for="action-type">操作类型</label>
+                                    <select id="action-type" name="action_type">
+                                        <option value="">全部</option>
+                                        <option value="create">创建</option>
+                                        <option value="update">更新</option>
+                                        <option value="delete">删除</option>
+                                        <option value="read">读取</option>
+                                        <option value="login">登录</option>
+                                        <option value="logout">登出</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="resource-type">资源类型</label>
+                                    <input type="text" id="resource-type" name="resource_type" placeholder="请输入资源类型">
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="start-time">开始时间</label>
+                                    <input type="datetime-local" id="start-time" name="start_time">
+                                </div>
+                                <div class="form-group">
+                                    <label for="end-time">结束时间</label>
+                                    <input type="datetime-local" id="end-time" name="end_time">
+                                </div>
+                                <div class="form-group">
+                                    <label for="ip">操作IP</label>
+                                    <input type="text" id="ip" name="ip" placeholder="请输入IP地址">
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary">搜索</button>
+                                <button type="reset" class="btn btn-secondary">重置</button>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- 表格区域 -->
+                    <div class="table-container">
+                        <table id="audit-table" class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>操作时间</th>
+                                    <th>操作人</th>
+                                    <th>操作类型</th>
+                                    <th>资源类型</th>
+                                    <th>资源名称</th>
+                                    <th>操作IP</th>
+                                    <th>操作描述</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 日志数据将通过JavaScript动态填充 -->
+                            </tbody>
+                        </table>
+                        <div class="pagination" id="pagination">
+                            <!-- 分页控件将通过JavaScript动态填充 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 日志详情模态框 -->
+    <div id="detail-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>日志详情</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body" id="detail-content">
+                <!-- 详情内容将通过JavaScript动态填充 -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-btn">关闭</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 统计分析模态框 -->
+    <div id="stats-modal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>审计日志统计分析</h2>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body" id="stats-content">
+                <!-- 统计内容将通过JavaScript动态填充 -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary close-btn">关闭</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

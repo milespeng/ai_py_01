@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运维系统资源管理模块 - 告警管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/sidebar.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3 class="sidebar-title">运维系统</h3>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/dashboard">仪表盘</a></li>
+                <li class="has-submenu">
+                    <a href="/resources">资源管理</a>
+                    <ul class="submenu">
+                        <li><a href="/servers">服务器管理</a></li>
+                        <li><a href="/databases">数据库管理</a></li>
+                        <li><a href="/middleware">中间件管理</a></li>
+                        <li><a href="/domains">域名管理</a></li>
+                        <li><a href="/storage">存储管理</a></li>
+                    </ul>
+                </li>
+                <li class="has-submenu active">
+                    <a href="/alerts">报警管理</a>
+                    <ul class="submenu">
+                        <li><a href="/alerts" class="active">告警列表</a></li>
+                        <li><a href="/alert-rules">告警规则</a></li>
+                    </ul>
+                </li>
+                <li><a href="/users">用户管理</a></li>
+                <li><a href="/audit-logs">审计日志</a></li>
+                <li><a href="/services">服务管理</a></li>
+            </ul>
+        </aside>
+        
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航 -->
+            <header class="content-header">
+                <h1 class="page-title">告警管理</h1>
+                <div class="user-info">
+                    <span id="username">加载中...</span>
+                    <button id="logout-btn" class="btn btn-danger">退出登录</button>
+                </div>
+            </header>
+            
+            <!-- 告警列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">告警列表</h3>
+                    <div class="filter-buttons">
+                        <button class="btn btn-primary" onclick="filterAlerts('', event)">全部</button>
+                        <button class="btn" onclick="filterAlerts('triggered', event)">未处理</button>
+                        <button class="btn" onclick="filterAlerts('acknowledged', event)">已确认</button>
+                        <button class="btn" onclick="filterAlerts('resolved', event)">已解决</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- 搜索和筛选 -->
+                    <div class="search-filter">
+                        <div class="search-bar">
+                            <input type="text" id="search-input" placeholder="搜索告警..." class="form-input" style="width: 300px;">
+                            <button id="search-btn" class="btn btn-primary">搜索</button>
+                        </div>
+                    </div>
+                    
+                    <!-- 告警列表 -->
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>资源类型</th>
+                                    <th>资源ID</th>
+                                    <th>告警信息</th>
+                                    <th>严重程度</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>确认时间</th>
+                                    <th>确认人</th>
+                                    <th>解决时间</th>
+                                    <th>解决人</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alerts-table-body">
+                                <tr>
+                                    <td colspan="11" style="text-align: center;">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页 -->
+                    <div class="pagination" style="margin-top: 20px; text-align: center;">
+                        <button id="prev-page" class="btn">上一页</button>
+                        <span id="page-info">第 1 页，共 1 页</span>
+                        <button id="next-page" class="btn">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <script type="module">
+        // 导入工具函数
+        import { getCurrentUser, logout, fetchWithAuth } from '/static/js/login_new.js';
+        
+        // 当前页码、每页数量和过滤条件
+        let currentPage = 1;
+        const pageSize = 10;
+        let currentFilter = '';
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 检查是否已登录
+            const user = getCurrentUser();
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            // 设置用户名
+            const usernameElement = document.getElementById('username');
+            if (usernameElement) {
+                usernameElement.textContent = user.name;
+            }
+            
+            // 绑定退出登录事件
+            const logoutBtnElement = document.getElementById('logout-btn');
+            if (logoutBtnElement) {
+                logoutBtnElement.addEventListener('click', logout);
+            }
+            
+            // 绑定搜索事件
+            const searchBtnElement = document.getElementById('search-btn');
+            if (searchBtnElement) {
+                searchBtnElement.addEventListener('click', function() {
+                    currentPage = 1;
+                    loadAlerts();
+                });
+            }
+            
+            // 绑定回车键搜索
+            const searchInputElement = document.getElementById('search-input');
+            if (searchInputElement) {
+                searchInputElement.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        currentPage = 1;
+                        loadAlerts();
+                    }
+                });
+            }
+            
+            // 绑定分页事件
+            const prevPageElement = document.getElementById('prev-page');
+            if (prevPageElement) {
+                prevPageElement.addEventListener('click', function() {
+                    if (currentPage > 1) {
+                        currentPage--;
+                        loadAlerts();
+                    }
+                });
+            }
+            
+            const nextPageElement = document.getElementById('next-page');
+            if (nextPageElement) {
+                nextPageElement.addEventListener('click', function() {
+                    currentPage++;
+                    loadAlerts();
+                });
+            }
+            
+            // 加载告警列表
+            await loadAlerts();
+        });
+        
+        // 过滤告警
+        window.filterAlerts = function(status, event) {
+            currentFilter = status;
+            currentPage = 1;
+            loadAlerts();
+            
+            // 更新按钮样式
+            const filterButtons = document.querySelectorAll('.filter-buttons .btn');
+            if (filterButtons) {
+                filterButtons.forEach(btn => {
+                    btn.classList.remove('btn-primary');
+                });
+            }
+            
+            if (event && event.target) {
+                event.target.classList.add('btn-primary');
+            }
+        }
+        
+        // 加载告警列表
+        async function loadAlerts() {
+            try {
+                let search = '';
+                const searchInputElement = document.getElementById('search-input');
+                if (searchInputElement) {
+                    search = searchInputElement.value;
+                }
+                
+                let url = `/api/alerts?page=${currentPage}&page_size=${pageSize}&search=${encodeURIComponent(search)}`;
+                
+                if (currentFilter) {
+                    url += `&status=${currentFilter}`;
+                }
+                
+                const response = await fetchWithAuth(url);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 更新告警列表
+                    const tableBody = document.getElementById('alerts-table-body');
+                    if (tableBody) {
+                        if (result.data.length === 0) {
+                            tableBody.innerHTML = '<tr><td colspan="11" style="text-align: center;">暂无告警</td></tr>';
+                        } else {
+                            tableBody.innerHTML = result.data.map(alert => `
+                                <tr>
+                                    <td>${alert.resource_type}</td>
+                                    <td>${alert.resource_id}</td>
+                                    <td>${alert.message}</td>
+                                    <td>${alert.severity}</td>
+                                    <td>${alert.status}</td>
+                                    <td>${alert.created_at}</td>
+                                    <td>${alert.acknowledged_at || '-'}</td>
+                                    <td>${alert.acknowledged_by || '-'}</td>
+                                    <td>${alert.resolved_at || '-'}</td>
+                                    <td>${alert.resolved_by || '-'}</td>
+                                    <td>
+                                        <button class="btn btn-primary" onclick="viewAlert(${alert.id})">查看</button>
+                                        ${alert.status === 'triggered' ? `<button class="btn btn-warning" onclick="acknowledgeAlert(${alert.id})">确认</button>` : ''}
+                                        ${alert.status !== 'resolved' ? `<button class="btn btn-success" onclick="resolveAlert(${alert.id})">解决</button>` : ''}
+                                    </td>
+                                </tr>
+                            `).join('');
+                        }
+                    }
+                    
+                    // 更新分页信息
+                    const pageInfoElement = document.getElementById('page-info');
+                    if (pageInfoElement) {
+                        pageInfoElement.textContent = `第 ${result.page} 页，共 ${Math.ceil(result.total / pageSize)} 页`;
+                    }
+                    
+                    // 禁用/启用分页按钮
+                    const prevPageElement = document.getElementById('prev-page');
+                    if (prevPageElement) {
+                        prevPageElement.disabled = result.page === 1;
+                    }
+                    
+                    const nextPageElement = document.getElementById('next-page');
+                    if (nextPageElement) {
+                        nextPageElement.disabled = result.page >= Math.ceil(result.total / pageSize);
+                    }
+                }
+            } catch (error) {
+                console.error('加载告警列表失败:', error);
+                const tableBody = document.getElementById('alerts-table-body');
+                if (tableBody) {
+                    tableBody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: red;">加载失败，请重试</td></tr>';
+                }
+            }
+        }
+        
+        // 查看告警详情
+        window.viewAlert = async function(alertId) {
+            try {
+                // 调用API获取告警详情
+                const response = await fetchWithAuth(`/api/alerts/${alertId}`);
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    const alert = result.data;
+                    
+                    // 创建模态框
+                    const modal = document.createElement('div');
+                    modal.className = 'modal';
+                    modal.style.cssText = `
+                        position: fixed;
+                        top: 0;
+                        left: 0;
+                        width: 100%;
+                        height: 100%;
+                        background: rgba(0, 0, 0, 0.5);
+                        display: flex;
+                        justify-content: center;
+                        align-items: center;
+                        z-index: 1000;
+                    `;
+                    
+                    // 创建模态框内容
+                    const modalContent = document.createElement('div');
+                    modalContent.className = 'modal-content';
+                    modalContent.style.cssText = `
+                        background: white;
+                        padding: 20px;
+                        border-radius: 8px;
+                        width: 600px;
+                        max-width: 90%;
+                        max-height: 80%;
+                        overflow-y: auto;
+                    `;
+                    
+                    // 填充模态框内容
+                    modalContent.innerHTML = `
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                            <h3>告警详情</h3>
+                            <button onclick="this.closest('.modal').remove()" style="background: none; border: none; font-size: 24px; cursor: pointer;">&times;</button>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 150px 1fr; gap: 10px;">
+                            <div style="font-weight: bold;">资源类型:</div>
+                            <div>${alert.resource_type}</div>
+                            <div style="font-weight: bold;">资源ID:</div>
+                            <div>${alert.resource_id}</div>
+                            <div style="font-weight: bold;">告警信息:</div>
+                            <div>${alert.message}</div>
+                            <div style="font-weight: bold;">严重程度:</div>
+                            <div>${alert.severity}</div>
+                            <div style="font-weight: bold;">状态:</div>
+                            <div>${alert.status}</div>
+                            <div style="font-weight: bold;">指标值:</div>
+                            <div>${alert.metric_value}</div>
+                            <div style="font-weight: bold;">规则ID:</div>
+                            <div>${alert.rule_id || '-'}</div>
+                            <div style="font-weight: bold;">创建时间:</div>
+                            <div>${alert.created_at}</div>
+                            <div style="font-weight: bold;">更新时间:</div>
+                            <div>${alert.updated_at}</div>
+                            <div style="font-weight: bold;">确认时间:</div>
+                            <div>${alert.acknowledged_at || '-'}</div>
+                            <div style="font-weight: bold;">确认人:</div>
+                            <div>${alert.acknowledged_by || '-'}</div>
+                            <div style="font-weight: bold;">解决时间:</div>
+                            <div>${alert.resolved_at || '-'}</div>
+                            <div style="font-weight: bold;">解决人:</div>
+                            <div>${alert.resolved_by || '-'}</div>
+                        </div>
+                        <div style="margin-top: 20px; text-align: right;">
+                            <button onclick="this.closest('.modal').remove()" class="btn btn-primary">关闭</button>
+                        </div>
+                    `;
+                    
+                    // 添加到页面
+                    modal.appendChild(modalContent);
+                    document.body.appendChild(modal);
+                    
+                    // 点击模态框外部关闭
+                    modal.addEventListener('click', function(e) {
+                        if (e.target === modal) {
+                            modal.remove();
+                        }
+                    });
+                } else {
+                    alert('获取告警详情失败：' + result.message);
+                }
+            } catch (error) {
+                console.error('获取告警详情失败:', error);
+                alert('获取告警详情失败，请重试');
+            }
+        }
+        
+        // 确认告警
+        window.acknowledgeAlert = async function(alertId) {
+            try {
+                const response = await fetchWithAuth(`/api/alerts/${alertId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ status: 'acknowledged' })
+                });
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 重新加载告警列表
+                    loadAlerts();
+                } else {
+                    alert('确认告警失败：' + result.message);
+                }
+            } catch (error) {
+                console.error('确认告警失败:', error);
+                alert('确认告警失败，请重试');
+            }
+        }
+        
+        // 解决告警
+        window.resolveAlert = async function(alertId) {
+            try {
+                const response = await fetchWithAuth(`/api/alerts/${alertId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ status: 'resolved' })
+                });
+                const result = await response.json();
+                
+                if (result.status === 'ok') {
+                    // 重新加载告警列表
+                    loadAlerts();
+                } else {
+                    alert('解决告警失败：' + result.message);
+                }
+            } catch (error) {
+                console.error('解决告警失败:', error);
+                alert('解决告警失败，请重试');
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>运维系统资源管理模块 - 用户管理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/sidebar.css">
+    <style>
+        /* 用户管理页面样式 */
+        .user-actions {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .search-bar {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .user-status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .status-active {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-inactive {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .modal-body {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+        
+        .detail-group {
+            margin-bottom: 15px;
+        }
+        
+        .detail-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #333;
+        }
+        
+        .detail-value {
+            padding: 8px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h3 class="sidebar-title">运维系统</h3>
+            </div>
+            <ul class="sidebar-menu">
+                <li><a href="/dashboard">仪表盘</a></li>
+                <li class="has-submenu">
+                    <a href="/resources">资源管理</a>
+                    <ul class="submenu">
+                        <li><a href="/servers">服务器管理</a></li>
+                        <li><a href="/databases">数据库管理</a></li>
+                        <li><a href="/middleware">中间件管理</a></li>
+                        <li><a href="/domains">域名管理</a></li>
+                        <li><a href="/storage">存储管理</a></li>
+                    </ul>
+                </li>
+                <li class="has-submenu">
+                    <a href="/alerts">报警管理</a>
+                    <ul class="submenu">
+                        <li><a href="/alerts">告警列表</a></li>
+                        <li><a href="/alert-rules">告警规则</a></li>
+                    </ul>
+                </li>
+                <li><a href="/users" class="active">用户管理</a></li>
+                <li><a href="/audit-logs">审计日志</a></li>
+                <li><a href="/services">服务管理</a></li>
+            </ul>
+        </aside>
+        
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 顶部导航 -->
+            <header class="content-header">
+                <h1 class="page-title">用户管理</h1>
+                <div class="user-info">
+                    <span id="username">加载中...</span>
+                    <button id="logout-btn" class="btn btn-danger">退出登录</button>
+                </div>
+            </header>
+            
+            <!-- 用户操作栏 -->
+            <div class="user-actions">
+                <button id="add-user-btn" class="btn btn-primary">新增用户</button>
+                <div class="search-bar">
+                    <input type="text" id="search-input" placeholder="搜索用户..." class="form-input">
+                    <button id="search-btn" class="btn btn-primary">搜索</button>
+                </div>
+            </div>
+            
+            <!-- 用户列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">用户列表</h3>
+                </div>
+                <div class="card-body">
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>用户ID</th>
+                                    <th>用户名</th>
+                                    <th>姓名</th>
+                                    <th>邮箱</th>
+                                    <th>角色</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>最后登录</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-table-body">
+                                <tr>
+                                    <td colspan="9" style="text-align: center;">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- 分页控件 -->
+                    <div class="pagination" id="pagination">
+                        <!-- 分页内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 新增用户模态框 -->
+    <div id="add-user-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>新增用户</h2>
+                <button class="close-btn" id="close-add-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="add-user-form">
+                    <div class="form-group">
+                        <label for="username-input" class="form-label">用户名</label>
+                        <input type="text" id="username-input" name="username" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="name-input" class="form-label">姓名</label>
+                        <input type="text" id="name-input" name="name" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-input" class="form-label">邮箱</label>
+                        <input type="email" id="email-input" name="email" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="password-input" class="form-label">密码</label>
+                        <input type="password" id="password-input" name="password" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="role-select" class="form-label">角色</label>
+                        <select id="role-select" name="role" class="form-select" required>
+                            <option value="admin">管理员</option>
+                            <option value="user">普通用户</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="status-select" class="form-label">状态</label>
+                        <select id="status-select" name="status" class="form-select" required>
+                            <option value="active">激活</option>
+                            <option value="inactive">禁用</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="cancel-add-user" class="btn btn-secondary">取消</button>
+                <button type="submit" form="add-user-form" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 引入JavaScript文件 -->
+    <script type="module">
+        // 导入工具函数
+        import { getCurrentUser, logout, fetchWithAuth } from '/static/js/login_new.js';
+        
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 检查是否已登录
+            const user = getCurrentUser();
+            if (!user) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            // 设置用户名
+            document.getElementById('username').textContent = user.name;
+            
+            // 根据用户角色控制按钮显示
+            if (user.role !== 'admin') {
+                // 普通用户隐藏新增用户按钮
+                const addUserBtn = document.getElementById('add-user-btn');
+                if (addUserBtn) {
+                    addUserBtn.style.display = 'none';
+                }
+            }
+            
+            // 绑定事件
+            bindEvents();
+            
+            // 加载用户列表
+            loadUsers();
+            
+            // 初始化侧边栏折叠功能
+            initSidebar();
+        });
+        
+        // 绑定事件
+        function bindEvents() {
+            // 退出登录按钮
+            const logoutBtnElement = document.getElementById('logout-btn');
+            if (logoutBtnElement) {
+                logoutBtnElement.addEventListener('click', logout);
+            }
+            
+            // 新增用户按钮
+            const addUserBtnElement = document.getElementById('add-user-btn');
+            if (addUserBtnElement) {
+                addUserBtnElement.addEventListener('click', openAddUserModal);
+            }
+            
+            // 关闭新增用户模态框
+            const closeAddModalElement = document.getElementById('close-add-modal');
+            if (closeAddModalElement) {
+                closeAddModalElement.addEventListener('click', closeAddUserModal);
+            }
+            
+            const cancelAddUserElement = document.getElementById('cancel-add-user');
+            if (cancelAddUserElement) {
+                cancelAddUserElement.addEventListener('click', closeAddUserModal);
+            }
+            
+            // 新增用户表单提交
+            const addUserFormElement = document.getElementById('add-user-form');
+            if (addUserFormElement) {
+                addUserFormElement.addEventListener('submit', submitAddUserForm);
+            }
+            
+            // 搜索按钮
+            const searchBtnElement = document.getElementById('search-btn');
+            if (searchBtnElement) {
+                searchBtnElement.addEventListener('click', searchUsers);
+            }
+            
+            // 搜索框回车键
+            const searchInputElement = document.getElementById('search-input');
+            if (searchInputElement) {
+                searchInputElement.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        searchUsers();
+                    }
+                });
+            }
+        }
+        
+        // 加载用户列表
+        async function loadUsers() {
+            try {
+                // 调用真实的后端API
+                const response = await fetchWithAuth('/api/users', {
+                    method: 'GET'
+                });
+                
+                if (response.status !== 200) {
+                    throw new Error('加载用户列表失败');
+                }
+                
+                const data = await response.json();
+                
+                // 获取当前用户信息
+                const user = getCurrentUser();
+                
+                // 更新用户列表
+                const usersTableBody = document.getElementById('users-table-body');
+                if (data.status === 'ok' && data.data.length > 0) {
+                    usersTableBody.innerHTML = data.data.map(userItem => `
+                        <tr>
+                            <td>${userItem.id}</td>
+                            <td>${userItem.username}</td>
+                            <td>${userItem.name}</td>
+                            <td>${userItem.email}</td>
+                            <td>${userItem.role_name}</td>
+                            <td><span class="user-status status-${userItem.status}">${userItem.status === 'active' ? '激活' : '禁用'}</span></td>
+                            <td>${userItem.created_at}</td>
+                            <td>${userItem.last_login || '未登录'}</td>
+                            <td>
+                                <button class="btn btn-primary btn-sm view-btn" data-id="${userItem.id}">查看</button>
+                                ${user.role === 'admin' ? `
+                                    <button class="btn btn-warning btn-sm edit-btn" data-id="${userItem.id}">编辑</button>
+                                    <button class="btn btn-danger btn-sm delete-btn" data-id="${userItem.id}">删除</button>
+                                ` : ''}
+                            </td>
+                        </tr>
+                    `).join('');
+                    
+                    // 绑定事件
+                    bindUserActionEvents();
+                } else {
+                    usersTableBody.innerHTML = '<tr><td colspan="9" style="text-align: center;">暂无用户数据</td></tr>';
+                }
+            } catch (error) {
+                console.error('加载用户列表失败:', error);
+                document.getElementById('users-table-body').innerHTML = '<tr><td colspan="9" style="text-align: center; color: red;">加载用户列表失败</td></tr>';
+            }
+        }
+        
+        // 绑定用户操作事件
+        function bindUserActionEvents() {
+            // 查看用户详情
+            document.querySelectorAll('.view-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const userId = parseInt(this.dataset.id);
+                    viewUserDetail(userId);
+                });
+            });
+            
+            // 编辑用户
+            document.querySelectorAll('.edit-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const userId = parseInt(this.dataset.id);
+                    editUser(userId);
+                });
+            });
+            
+            // 删除用户
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const userId = parseInt(this.dataset.id);
+                    deleteUser(userId);
+                });
+            });
+        }
+        
+        // 打开新增用户模态框
+        function openAddUserModal() {
+            document.getElementById('add-user-modal').style.display = 'block';
+            document.getElementById('add-user-form').reset();
+        }
+        
+        // 关闭新增用户模态框
+        function closeAddUserModal() {
+            document.getElementById('add-user-modal').style.display = 'none';
+        }
+        
+        // 提交新增用户表单
+        async function submitAddUserForm(e) {
+            e.preventDefault();
+            
+            try {
+                const form = e.target;
+                const formData = new FormData(form);
+                const userData = Object.fromEntries(formData);
+                
+                // 转换角色和状态
+                const roleMap = {
+                    'admin': 1,  // 假设管理员角色ID为1
+                    'user': 2    // 假设普通用户角色ID为2
+                };
+                
+                const submitData = {
+                    username: userData.username,
+                    password: userData.password,
+                    name: userData.name,
+                    email: userData.email,
+                    role_id: roleMap[userData.role],
+                    status: userData.status
+                };
+                
+                // 调用后端API创建用户
+                const response = await fetchWithAuth('/api/users', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(submitData)
+                });
+                
+                const data = await response.json();
+                
+                if (response.status !== 200 || data.status !== 'ok') {
+                    throw new Error(data.message || '创建用户失败');
+                }
+                
+                // 关闭模态框
+                closeAddUserModal();
+                
+                // 重新加载用户列表
+                loadUsers();
+                
+                // 显示成功提示
+                alert('用户新增成功');
+            } catch (error) {
+                console.error('新增用户失败:', error);
+                alert('用户新增失败: ' + error.message);
+            }
+        }
+        
+        // 搜索用户
+        function searchUsers() {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            console.log('搜索用户:', searchTerm);
+            // 这里可以添加搜索用户的逻辑
+            // 暂时重新加载用户列表
+            loadUsers();
+        }
+        
+        // 查看用户详情
+        async function viewUserDetail(userId) {
+            try {
+                const response = await fetchWithAuth(`/api/users/${userId}`, {
+                    method: 'GET'
+                });
+                
+                if (response.status !== 200) {
+                    throw new Error('获取用户详情失败');
+                }
+                
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    // 显示用户详情
+                    const user = data.data;
+                    let detailHtml = `
+                        <div class="detail-group">
+                            <div class="detail-label">用户ID:</div>
+                            <div class="detail-value">${user.id}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">用户名:</div>
+                            <div class="detail-value">${user.username}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">姓名:</div>
+                            <div class="detail-value">${user.name}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">邮箱:</div>
+                            <div class="detail-value">${user.email}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">角色:</div>
+                            <div class="detail-value">${user.role_name}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">状态:</div>
+                            <div class="detail-value">${user.status === 'active' ? '激活' : '禁用'}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">创建时间:</div>
+                            <div class="detail-value">${user.created_at}</div>
+                        </div>
+                        <div class="detail-group">
+                            <div class="detail-label">更新时间:</div>
+                            <div class="detail-value">${user.updated_at}</div>
+                        </div>
+                    `;
+                    
+                    // 创建模态框
+                    const modal = document.createElement('div');
+                    modal.className = 'modal';
+                    modal.style.display = 'block';
+                    modal.innerHTML = `
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2>用户详情</h2>
+                                <button class="close-btn">&times;</button>
+                            </div>
+                            <div class="modal-body">
+                                ${detailHtml}
+                            </div>
+                            <div class="modal-footer">
+                                <button class="btn btn-primary close-modal">关闭</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    document.body.appendChild(modal);
+                    
+                    // 绑定关闭事件
+                    modal.querySelector('.close-btn').addEventListener('click', function() {
+                        document.body.removeChild(modal);
+                    });
+                    
+                    modal.querySelector('.close-modal').addEventListener('click', function() {
+                        document.body.removeChild(modal);
+                    });
+                    
+                    // 点击模态框外部关闭
+                    modal.addEventListener('click', function(e) {
+                        if (e.target === modal) {
+                            document.body.removeChild(modal);
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('查看用户详情失败:', error);
+                alert('查看用户详情失败: ' + error.message);
+            }
+        }
+        
+        // 编辑用户
+        async function editUser(userId) {
+            try {
+                // 获取用户详情
+                const response = await fetchWithAuth(`/api/users/${userId}`, {
+                    method: 'GET'
+                });
+                
+                if (response.status !== 200) {
+                    throw new Error('获取用户详情失败');
+                }
+                
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    const user = data.data;
+                    
+                    // 创建编辑模态框
+                    const modal = document.createElement('div');
+                    modal.className = 'modal';
+                    modal.style.display = 'block';
+                    modal.innerHTML = `
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h2>编辑用户</h2>
+                                <button class="close-btn">&times;</button>
+                            </div>
+                            <div class="modal-body">
+                                <form id="edit-user-form">
+                                    <input type="hidden" name="id" value="${user.id}">
+                                    <div class="form-group">
+                                        <label for="edit-username" class="form-label">用户名</label>
+                                        <input type="text" id="edit-username" name="username" class="form-input" value="${user.username}" disabled>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-name" class="form-label">姓名</label>
+                                        <input type="text" id="edit-name" name="name" class="form-input" value="${user.name}" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-email" class="form-label">邮箱</label>
+                                        <input type="email" id="edit-email" name="email" class="form-input" value="${user.email}" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-role" class="form-label">角色</label>
+                                        <select id="edit-role" name="role_id" class="form-select" required>
+                                            <option value="1" ${user.role_id === 1 ? 'selected' : ''}>管理员</option>
+                                            <option value="2" ${user.role_id === 2 ? 'selected' : ''}>普通用户</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-status" class="form-label">状态</label>
+                                        <select id="edit-status" name="status" class="form-select" required>
+                                            <option value="active" ${user.status === 'active' ? 'selected' : ''}>激活</option>
+                                            <option value="inactive" ${user.status === 'inactive' ? 'selected' : ''}>禁用</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="edit-password" class="form-label">密码 (留空表示不修改)</label>
+                                        <input type="password" id="edit-password" name="password" class="form-input">
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary close-modal">取消</button>
+                                <button type="submit" form="edit-user-form" class="btn btn-primary">保存</button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    document.body.appendChild(modal);
+                    
+                    // 绑定关闭事件
+                    modal.querySelector('.close-btn').addEventListener('click', function() {
+                        document.body.removeChild(modal);
+                    });
+                    
+                    modal.querySelector('.close-modal').addEventListener('click', function() {
+                        document.body.removeChild(modal);
+                    });
+                    
+                    // 点击模态框外部关闭
+                    modal.addEventListener('click', function(e) {
+                        if (e.target === modal) {
+                            document.body.removeChild(modal);
+                        }
+                    });
+                    
+                    // 表单提交
+                    modal.querySelector('#edit-user-form').addEventListener('submit', async function(e) {
+                        e.preventDefault();
+                        
+                        const formData = new FormData(this);
+                        const submitData = Object.fromEntries(formData);
+                        
+                        // 移除空密码
+                        if (!submitData.password) {
+                            delete submitData.password;
+                        }
+                        
+                        try {
+                            const updateResponse = await fetchWithAuth(`/api/users/${userId}`, {
+                                method: 'PUT',
+                                headers: {
+                                    'Content-Type': 'application/json'
+                                },
+                                body: JSON.stringify(submitData)
+                            });
+                            
+                            const updateData = await updateResponse.json();
+                            
+                            if (updateResponse.status !== 200 || updateData.status !== 'ok') {
+                                throw new Error(updateData.message || '更新用户失败');
+                            }
+                            
+                            // 关闭模态框
+                            document.body.removeChild(modal);
+                            
+                            // 重新加载用户列表
+                            loadUsers();
+                            
+                            // 显示成功提示
+                            alert('用户更新成功');
+                        } catch (error) {
+                            console.error('更新用户失败:', error);
+                            alert('更新用户失败: ' + error.message);
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('编辑用户失败:', error);
+                alert('编辑用户失败: ' + error.message);
+            }
+        }
+        
+        // 删除用户
+        async function deleteUser(userId) {
+            if (confirm('确定要删除该用户吗？')) {
+                try {
+                    const response = await fetchWithAuth(`/api/users/${userId}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.status !== 200 || data.status !== 'ok') {
+                        throw new Error(data.message || '删除用户失败');
+                    }
+                    
+                    // 重新加载用户列表
+                    loadUsers();
+                    
+                    // 显示成功提示
+                    alert('用户删除成功');
+                } catch (error) {
+                    console.error('删除用户失败:', error);
+                    alert('删除用户失败: ' + error.message);
+                }
+            }
+        }
+        
+        // 初始化侧边栏折叠功能
+        function initSidebar() {
+            const submenuToggles = document.querySelectorAll('.has-submenu > a');
+            
+            submenuToggles.forEach(toggle => {
+                toggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const parent = this.parentElement;
+                    const submenu = parent.querySelector('.submenu');
+                    
+                    // 切换当前子菜单的显示/隐藏
+                    parent.classList.toggle('active');
+                    submenu.style.display = submenu.style.display === 'block' ? 'none' : 'block';
+                    
+                    // 关闭其他子菜单
+                    document.querySelectorAll('.has-submenu').forEach(item => {
+                        if (item !== parent) {
+                            item.classList.remove('active');
+                            const otherSubmenu = item.querySelector('.submenu');
+                            if (otherSubmenu) {
+                                otherSubmenu.style.display = 'none';
+                            }
+                        }
+                    });
+                });
+            });
+        }
+    </script>
+</body>
+</html>
